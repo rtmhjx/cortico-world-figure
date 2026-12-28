@@ -13,8 +13,15 @@ async function fixture(t){const root=await mkdtemp(join(tmpdir(),'figure-local-'
 async function sourcePack(root){await mkdir(root,{recursive:true});await writeFile(join(root,'figure.json'),JSON.stringify(fixtureManifest({about:{zh:'原简介'}})));await writeFile(join(root,'figure.js'),'export function createFigureBody(){}');await writeFile(join(root,'keep.txt'),'original');return root;}
 
 test('clipboard parsing accepts only local absolute paths and ignores unrelated text',()=>{
-  assert.deepEqual(clipboardPaths('"G:\\模型\\夜兰"\r\nG:\\模型\\夜兰\r\nfile:///C:/models/role%20one\r\nhttps://example.com\r\nnot a path'),['G:\\模型\\夜兰','C:\\models\\role one']);
+  const role = process.platform === 'win32' ? 'C:\\models\\role one' : '/C:/models/role one';
+  assert.deepEqual(clipboardPaths('"G:\\模型\\夜兰"\r\nG:\\模型\\夜兰\r\nfile:///C:/models/role%20one\r\nhttps://example.com\r\nnot a path'),['G:\\模型\\夜兰',role]);
   assert.deepEqual(clipboardPaths('file://external-host/private/file\nnot-a-local-path'),[]);
+});
+
+test('clipboard parsing decodes local file URLs and deduplicates native paths',()=>{
+  const file = process.platform === 'win32' ? 'C:\\模型\\role one' : '/模型/role one';
+  const url = process.platform === 'win32' ? 'file:///C:/%E6%A8%A1%E5%9E%8B/role%20one' : 'file:///%E6%A8%A1%E5%9E%8B/role%20one';
+  assert.deepEqual(clipboardPaths(`${url}\n${file}\nfile:///bad%0Aname`),[file]);
 });
 
 test('local entry-file imports whitelist candidate paths and cancellation preserves all original files',async t=>{
